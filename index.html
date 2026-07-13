@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job Planner</title>
+  <link rel="stylesheet" href="styles/app.css" data-inline>
+</head>
+<body>
+  <header>
+    <div class="header-content">
+      <div class="header-copy">
+        <h1>Job Planner</h1>
+        <p>Import job lists and room plans, review the data, then generate daily maintenance work that respects due dates, room availability, allowed days, blocked dates, and daily hours.</p>
+      </div>
+      <button id="resetPlanner" type="button" class="reset-button">Reset planner</button>
+    </div>
+  </header>
+
+  <main>
+    <nav class="tabs" aria-label="Planner sections">
+      <button class="tab active" data-tab="setup">Setup</button>
+      <button class="tab" data-tab="jobs">Job List</button>
+      <button class="tab" data-tab="rooms">Room Plans</button>
+      <button class="tab" data-tab="mappings">Location Mapping</button>
+      <button class="tab" data-tab="schedule">Daily Jobs</button>
+      <button class="tab" data-tab="instructions">Instructions</button>
+    </nav>
+
+    <section id="setup" class="view active">
+      <div class="grid">
+        <div class="panel span-8">
+          <h2>Plan Parameters</h2>
+          <div class="row">
+            <div class="field">
+              <label for="planStart">Start planning</label>
+              <input id="planStart" type="date">
+            </div>
+            <div class="field compact">
+              <label for="planDays">Plan length</label>
+              <input id="planDays" type="number" min="1" value="14">
+            </div>
+            <div class="field compact">
+              <label for="dailyHours">Daily target hours</label>
+              <input id="dailyHours" type="number" min="0.1" step="0.1" value="7.5">
+            </div>
+          </div>
+          <div style="height:14px"></div>
+          <label>Allowed weekdays</label>
+          <div id="globalWeekdays" class="weekday-list"></div>
+          <div style="height:14px"></div>
+          <div class="row">
+            <div class="field">
+              <label for="blockedDateInput">Blocked date</label>
+              <input id="blockedDateInput" type="date">
+            </div>
+            <button id="addBlockedDate" type="button" class="secondary">Add blocked date</button>
+            <button id="clearBlockedDates" type="button" class="secondary">Clear blocked dates</button>
+          </div>
+          <div id="blockedDates" class="status-list" style="margin-top:10px"></div>
+        </div>
+
+        <div class="panel span-4">
+          <h2>Maintenance Windows</h2>
+          <div class="window-grid" id="windowGrid"></div>
+        </div>
+
+        <div class="panel span-12">
+          <h2>Technicians</h2>
+          <p class="muted setup-intro">Add each technician and their available hours per day. When technicians exist, jobs are assigned to one technician using these limits; otherwise Daily target hours is used.</p>
+          <div class="row">
+            <div class="field">
+              <label for="technicianName">Technician name</label>
+              <input id="technicianName" type="text" placeholder="Enter a name">
+            </div>
+            <div class="field compact">
+              <label for="technicianHours">Daily hours</label>
+              <input id="technicianHours" type="number" min="0.1" step="0.1" value="7.5">
+            </div>
+            <button id="addTechnician" type="button">Add technician</button>
+          </div>
+          <div id="technicianValidation" style="margin-top:12px"></div>
+          <div id="technicianSummary" class="status-list technician-summary"></div>
+          <div class="table-wrap technician-table-wrap"><table id="technicianTable"></table></div>
+        </div>
+        <div class="panel span-12">
+          <h2>Workflow</h2>
+          <div class="summary">
+            <div class="metric"><strong id="metricJobs">0</strong><span>Jobs imported</span></div>
+            <div class="metric"><strong id="metricRooms">0</strong><span>Room-day rows</span></div>
+            <div class="metric"><strong id="metricScheduled">0</strong><span>Jobs scheduled</span></div>
+            <div class="metric"><strong id="metricExceptions">0</strong><span>Exceptions</span></div>
+          </div>
+          <div style="height:14px"></div>
+          <div class="actions">
+            <button id="downloadTemplate" type="button">Download job template</button>
+            <button id="generateScheduleTop" type="button">Generate daily jobs</button>
+            <button id="exportScheduleTop" type="button" class="secondary">Export schedule</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="jobs" class="view">
+      <div class="grid">
+        <div class="panel span-12">
+          <h2>Import Job List</h2>
+          <div class="row">
+            <div class="field">
+              <label for="jobFile">Excel or CSV job list</label>
+              <input id="jobFile" type="file" accept=".xlsx,.xls,.csv">
+            </div>
+            <button id="exportJobs" type="button" class="secondary">Download edited job list</button>
+            <button id="addJobRow" type="button" class="secondary">Add blank row</button>
+          </div>
+          <div id="jobValidation" style="margin-top:12px"></div>
+        </div>
+        <div class="panel span-12">
+          <div class="row">
+            <div class="field">
+              <label for="jobSearch">Search jobs</label>
+              <input id="jobSearch" type="text" placeholder="Search any visible job field">
+            </div>
+            <div class="field compact">
+              <label for="jobTradeFilter">Trade</label>
+              <select id="jobTradeFilter"><option value="">All trades</option></select>
+            </div>
+            <div class="field compact">
+              <label for="jobStatusFilter">Status</label>
+              <select id="jobStatusFilter"><option value="">All statuses</option></select>
+            </div>
+          </div>
+          <div style="height:12px"></div>
+          <div id="jobSummary" class="summary"></div>
+          <div style="height:12px"></div>
+          <div class="table-wrap"><table id="jobTable"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="rooms" class="view">
+      <div class="grid">
+        <div class="panel span-12">
+          <h2>Import Room Plans</h2>
+          <div class="row">
+            <div class="field">
+              <label for="roomFile">Excel or CSV room plan</label>
+              <input id="roomFile" type="file" accept=".xlsx,.xls,.csv">
+            </div>
+            <div class="field compact">
+              <label for="roomStatusFilter">Availability</label>
+              <select id="roomStatusFilter">
+                <option value="">All</option>
+                <option>Vacant</option>
+                <option>New arrival</option>
+                <option>Occupied</option>
+                <option>Changeover</option>
+                <option>Checkout</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="roomSearch">Search rooms</label>
+              <input id="roomSearch" type="text" placeholder="Room, guest, type, status">
+            </div>
+          </div>
+          <div id="roomValidation" style="margin-top:12px"></div>
+        </div>
+        <div class="panel span-12">
+          <div id="roomSummary" class="summary"></div>
+          <div style="height:12px"></div>
+          <div class="table-wrap"><table id="roomTable"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="mappings" class="view">
+      <div class="grid">
+        <div class="panel span-12">
+          <div class="mapping-heading">
+            <div>
+              <h2>Location Mapping</h2>
+              <p class="muted">Rows are driven by Job List Unit values. Exact Unit-to-Room matches are automatic; unmatched units can be assigned from the imported room plan.</p>
+            </div>
+            <div class="mapping-tools">
+              <div class="field compact mapping-filter">
+                <label for="mappingStatusFilter">Mapping status</label>
+                <select id="mappingStatusFilter">
+                  <option value="">All mappings</option>
+                  <option value="unmatched">Missing mappings</option>
+                  <option value="missing">Missing job Units</option>
+                  <option value="exact">Exact matches</option>
+                  <option value="manual">Manual matches</option>
+                </select>
+              </div>
+              <div class="actions">
+                <button id="clearRoomMappings" type="button" class="secondary">Clear manual mappings</button>
+                <button id="goToSchedule" type="button">Continue to daily jobs</button>
+              </div>
+            </div>
+          </div>
+          <div id="mappingValidation" style="margin-top:12px"></div>
+        </div>
+        <div class="panel span-12">
+          <div id="mappingSummary" class="summary"></div>
+          <div style="height:12px"></div>
+          <div class="table-wrap"><table id="mappingTable"></table></div>
+        </div>
+      </div>
+    </section>
+    <section id="schedule" class="view">
+      <div class="grid">
+        <div class="panel span-12">
+          <h2>Daily Jobs</h2>
+          <div class="actions">
+            <button id="generateSchedule" type="button">Generate daily jobs</button>
+            <button id="exportSchedule" type="button" class="secondary">Export schedule</button>
+          </div>
+          <div style="height:12px"></div>
+          <div class="row">
+            <div class="field">
+              <label for="scheduleSearch">Search schedule</label>
+              <input id="scheduleSearch" type="text" placeholder="Search date, room, job, trade">
+            </div>
+            <div class="field compact">
+              <label for="scheduleDateFilter">Date</label>
+              <select id="scheduleDateFilter"><option value="">All dates</option></select>
+            </div>
+          </div>
+          <div id="scheduleValidation" style="margin-top:12px"></div>
+        </div>
+        <div class="panel span-12">
+          <h3>Scheduled Work</h3>
+          <div id="dailySummary" class="summary"></div>
+          <div style="height:12px"></div>
+          <div class="table-wrap"><table id="scheduleTable"></table></div>
+        </div>
+        <div class="panel span-12">
+          <h3>Exceptions</h3>
+          <div class="table-wrap"><table id="exceptionTable"></table></div>
+        </div>
+      </div>
+    </section>
+    <section id="instructions" class="view">
+      <div class="grid">
+        <div class="panel span-8">
+          <div class="instruction-heading">
+            <div>
+              <h2>Start here</h2>
+              <p class="muted">Follow these steps in order each time you prepare a maintenance plan.</p>
+            </div>
+            <button id="startSetup" type="button">Go to setup</button>
+          </div>
+
+          <ol class="instruction-steps">
+            <li>
+              <h3>Set the planning rules</h3>
+              <p>Open Setup and confirm the start date, number of days, daily work hours, allowed weekdays, blocked dates, and maintenance windows.</p>
+            </li>
+            <li>
+              <h3>Add technician capacity</h3>
+              <p>Add each technician and their daily hours in 0.1-hour increments. Jobs are assigned to one technician; when no technicians are listed, Daily target hours is used as the fallback capacity.</p>
+            </li>
+            <li>
+              <h3>Prepare and import the job list</h3>
+              <p>Download the job template, complete it in Excel, then import it on the Job List page. Check the summary for rows needing attention.</p>
+            </li>
+            <li>
+              <h3>Import the room plan</h3>
+              <p>Open Room Plans and import the occupancy file. Confirm that rooms, dates, availability, and maintenance windows look correct.</p>
+            </li>
+            <li>
+              <h3>Map job units to room-plan rooms</h3>
+              <p>Open Location Mapping. Exact Unit-to-Room matches are applied automatically; choose a room-plan room for every unmatched job unit.</p>
+            </li>
+            <li>
+              <h3>Generate and check the daily jobs</h3>
+              <p>Select Generate daily jobs. Review both Scheduled Work and Exceptions; exceptions explain why a job could not be placed.</p>
+            </li>
+            <li>
+              <h3>Export the result</h3>
+              <p>When the schedule is ready, select Export schedule to create an Excel workbook containing scheduled jobs, exceptions, and plan settings.</p>
+            </li>
+          </ol>
+        </div>
+
+        <aside class="panel span-4" aria-labelledby="beforeGenerateHeading">
+          <h2 id="beforeGenerateHeading">Before you generate</h2>
+          <ul class="instruction-checklist">
+            <li>Job due dates and durations are valid.</li>
+            <li>Each job Unit identifies the same room used in the room plan.</li>
+            <li>The room plan covers the full planning period.</li>
+            <li>Every job Unit has an exact or manual room mapping.</li>
+            <li>Technician names and daily hours reflect available staffing.</li>
+            <li>Allowed weekdays, blocked dates, and daily hours are correct.</li>
+            <li>Imported row counts look reasonable.</li>
+          </ul>
+          <div class="notice instruction-notice">
+            Your files stay in this browser. The planner does not upload job or room data.
+          </div>
+        </aside>
+
+        <div class="panel span-12">
+          <h2>Required spreadsheet columns</h2>
+          <p class="muted instruction-intro">Column names must be present in the first row. Extra columns are ignored.</p>
+          <div class="instruction-requirements">
+            <div>
+              <h3>Job list</h3>
+              <p>PM Job ID, Description, Location, Unit, Type, Duration (h), Frequency, Due Date, Priority, Trade, Status</p>
+              <p class="muted"><strong>Optional:</strong> Allowed Days</p>
+            </div>
+            <div>
+              <h3>Room plan</h3>
+              <p>Room, ROOM_TYPE, ROOM_STATUS, ORA_DATE, CHAR_D, DAY, GUEST</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="vendor/xlsx.full.min.js" data-inline></script>
+  <script src="js/shared.js" data-inline></script>
+  <script src="js/jobs.js" data-inline></script>
+  <script src="js/rooms.js" data-inline></script>
+  <script src="js/mappings.js" data-inline></script>
+  <script src="js/technicians.js" data-inline></script>
+  <script src="js/scheduler.js" data-inline></script>
+  <script src="js/settings.js" data-inline></script>
+  <script src="js/imports.js" data-inline></script>
+  <script src="js/app.js" data-inline></script>
+</body>
+</html>
